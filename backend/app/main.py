@@ -1,11 +1,15 @@
 from fastapi import FastAPI
 
-# Create the application object. Uvicorn will look for this variable.
+from app.api import demo
+
 app = FastAPI(
     title="QuizBook API",
     description="Turn your study material into quizzes.",
     version="0.1.0",
 )
+
+app.include_router(demo.router)
+
 
 @app.get("/health")
 def health_check() -> dict[str, str]:
