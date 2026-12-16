@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api import demo, health
+from app.api import auth, demo, health
 from app.core.config import get_settings
 
 settings = get_settings()
@@ -14,3 +14,4 @@ app = FastAPI(
 
 app.include_router(health.router)
 app.include_router(demo.router)
+app.include_router(auth.router)
