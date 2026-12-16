@@ -12,3 +12,6 @@ def create(db: Session, email: str, password_hash: str) -> Teacher:
     db.commit()
     db.refresh(teacher)
     return teacher
+
+def get_by_id(db: Session, teacher_id: int) -> Teacher | None:
+    return db.get(Teacher, teacher_id)
