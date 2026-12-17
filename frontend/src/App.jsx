@@ -1,6 +1,9 @@
 import { useState } from "react";
 import * as api from "./api";
 
+import QuestionCard from "./QuestionCard";
+import SavedQuizzes from "./SavedQuizzes";
+
 function Login({ onLogin }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -78,64 +81,44 @@ function Upload({ token }) {
   );
 }
 
-function QuestionCard({ q, number }) {
-  const [show, setShow] = useState(false);
-  return (
-    <div className="question">
-      <strong>
-        Q{number}. {q.question}
-      </strong>
-      <ol type="A">
-        {q.options.map((opt, i) => (
-          <li key={i} className={show && i === q.correct_index ? "correct" : ""}>
-            {opt}
-          </li>
-        ))}
-      </ol>
-      <button className="secondary" onClick={() => setShow(!show)}>
-        {show ? "Hide answer" : "Show answer"}
-      </button>
-      {show && (
-        <div className="details">
-          <p>
-            <b>Explanation:</b> {q.explanation}
-          </p>
-          <p>
-            <b>Source text:</b> "{q.supporting_text}"
-          </p>
-        </div>
-      )}
-      <p className="source">
-        {q.document} · page {q.page} · {q.difficulty}
-      </p>
-    </div>
-  );
-}
-
-function QuizPanel({ token }) {
+function QuizPanel({ token, onSaved }) {
   const [topic, setTopic] = useState("");
   const [count, setCount] = useState(5);
   const [difficulty, setDifficulty] = useState("medium");
   const [busy, setBusy] = useState(false);
   const [quiz, setQuiz] = useState(null);
   const [error, setError] = useState("");
+  const [title, setTitle] = useState("");
+  const [savedMsg, setSavedMsg] = useState("");
 
   async function generate() {
     setError("");
+    setSavedMsg("");
     setQuiz(null);
     setBusy(true);
     try {
-      setQuiz(
-        await api.generateQuiz(token, {
-          topic,
-          num_questions: Number(count),
-          difficulty,
-        })
-      );
+      const result = await api.generateQuiz(token, {
+        topic,
+        num_questions: Number(count),
+        difficulty,
+      });
+      setQuiz(result);
+      setTitle(topic);
     } catch (e) {
       setError(e.message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function save() {
+    setError("");
+    try {
+      await api.saveQuiz(token, { title, topic, questions: quiz.questions });
+      setSavedMsg("Quiz saved.");
+      onSaved();
+    } catch (e) {
+      setError(e.message);
     }
   }
 
@@ -161,6 +144,13 @@ function QuizPanel({ token }) {
           <p className="source">
             {quiz.questions.length} question(s) · {quiz.dropped} dropped by validation
           </p>
+          {quiz.questions.length > 0 && (
+            <div className="row">
+              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Quiz title" />
+              <button onClick={save} disabled={!title}>Save quiz</button>
+            </div>
+          )}
+          {savedMsg && <p className="ok">{savedMsg}</p>}
           {quiz.questions.map((q, i) => (
             <QuestionCard key={i} q={q} number={i + 1} />
           ))}
@@ -172,6 +162,7 @@ function QuizPanel({ token }) {
 
 export default function App() {
   const [token, setToken] = useState(localStorage.getItem("token"));
+  const [refresh, setRefresh] = useState(0);
 
   function handleLogin(t) {
     localStorage.setItem("token", t);
