@@ -182,7 +182,8 @@ export default function App() {
       {token ? (
         <>
           <Upload token={token} />
-          <QuizPanel token={token} />
+          <QuizPanel token={token} onSaved={() => setRefresh((r) => r + 1)} />
+          <SavedQuizzes token={token} refreshKey={refresh} />
         </>
       ) : (
         <Login onLogin={handleLogin} />
