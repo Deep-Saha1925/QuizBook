@@ -43,3 +43,26 @@ export function uploadDocument(token, title, chapterId, file) {
 
 export const generateQuiz = (token, payload) =>
   request("/quizzes/generate", json(payload), token);
+
+export const saveQuiz = (token, payload) => request("/quizzes", json(payload), token);
+
+export const listQuizzes = (token) => request("/quizzes", {}, token);
+
+export const getQuiz = (token, id) => request(`/quizzes/${id}`, {}, token);
+
+export const deleteQuiz = (token, id) =>
+  request(`/quizzes/${id}`, { method: "DELETE" }, token);
+
+export const deleteQuestion = (token, id) =>
+  request(`/quizzes/questions/${id}`, { method: "DELETE" }, token);
+
+export const updateQuestion = (token, id, body) =>
+  request(
+    `/quizzes/questions/${id}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+    token
+  );
