@@ -3,9 +3,10 @@ from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+from pydantic import BaseModel, Field
 
 from app.api.deps import get_current_teacher
 from app.core.config import get_settings
@@ -97,3 +98,81 @@ def upload_document(
         "pages": page_count,
         "chunks": chunk_count,
     }
+
+CurrentTeacher = Annotated[Teacher, Depends(get_current_teacher)]
+DB = Annotated[Session, Depends(get_db)]
+
+
+class PageUpdate(BaseModel):
+    text: str = Field(max_length=100_000)
+
+
+def _own_document(db: Session, teacher_id: int, document_id: int) -> Document:
+    doc = db.scalar(
+        select(Document).where(Document.id == document_id, Document.teacher_id == teacher_id)
+    )
+    if doc is None:
+        raise HTTPException(404, "Document not found")
+    return doc
+
+
+@router.get("")
+def list_documents(teacher: CurrentTeacher, db: DB) -> list[dict]:
+    docs = db.scalars(
+        select(Document).where(Document.teacher_id == teacher.id).order_by(Document.id.desc())
+    ).all()
+    return [
+        {"id": d.id, "title": d.title, "status": d.status, "pages": len(d.pages)}
+        for d in docs
+    ]
+
+
+@router.get("/{document_id}/pages")
+def get_pages(document_id: int, teacher: CurrentTeacher, db: DB) -> list[dict]:
+    doc = _own_document(db, teacher.id, document_id)
+    pages = sorted(doc.pages, key=lambda p: p.page_number)
+    return [
+        {
+            "id": p.id,
+            "page_number": p.page_number,
+            "text": p.reviewed_text if p.reviewed_text is not None else p.raw_text,
+            "ocr_confidence": p.ocr_confidence,
+        }
+        for p in pages
+    ]
+
+
+@router.put("/pages/{page_id}")
+def update_page(page_id: int, data: PageUpdate, teacher: CurrentTeacher, db: DB) -> dict:
+    page = db.scalar(
+        select(Page)
+        .join(Document)
+        .where(Page.id == page_id, Document.teacher_id == teacher.id)
+    )
+    if page is None:
+        raise HTTPException(404, "Page not found")
+    page.reviewed_text = data.text
+    page.document.status = "reviewed"  # edited but not yet re-indexed
+    db.commit()
+    return {"id": page.id, "status": "reviewed"}
+
+
+@router.post("/{document_id}/reindex")
+def reindex(document_id: int, teacher: CurrentTeacher, db: DB) -> dict:
+    doc = _own_document(db, teacher.id, document_id)
+    try:
+        count = index_document(db, doc)
+    except Exception:
+        db.rollback()
+        logger.exception("Re-index failed")
+        raise HTTPException(500, "Could not re-index the document")
+    return {"id": doc.id, "status": doc.status, "chunks": count}
+
+
+@router.delete("/{document_id}", status_code=204)
+def delete_document(document_id: int, teacher: CurrentTeacher, db: DB) -> Response:
+    doc = _own_document(db, teacher.id, document_id)
+    Path(doc.stored_path).unlink(missing_ok=True)  # remove the original file too
+    db.delete(doc)  # pages and chunks are deleted by cascade
+    db.commit()
+    return Response(status_code=204)

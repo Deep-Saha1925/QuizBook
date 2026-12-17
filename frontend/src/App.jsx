@@ -3,6 +3,7 @@ import * as api from "./api";
 
 import QuestionCard from "./QuestionCard";
 import SavedQuizzes from "./SavedQuizzes";
+import Documents from "./Documents";
 
 function Login({ onLogin }) {
   const [email, setEmail] = useState("");
@@ -40,7 +41,7 @@ function Login({ onLogin }) {
   );
 }
 
-function Upload({ token }) {
+function Upload({ token, onUploaded }) {
   const [subject, setSubject] = useState("Computer Science");
   const [chapter, setChapter] = useState("Data Structures");
   const [title, setTitle] = useState("");
@@ -58,6 +59,7 @@ function Upload({ token }) {
       const ids = await api.createChapter(token, subject, chapter);
       const doc = await api.uploadDocument(token, title, ids.chapter_id, file);
       setResult(`Indexed "${doc.title}": ${doc.pages} page(s), ${doc.chunks} chunks.`);
+      onUploaded();
     } catch (e) {
       setError(e.message);
     } finally {
@@ -163,6 +165,7 @@ function QuizPanel({ token, onSaved }) {
 export default function App() {
   const [token, setToken] = useState(localStorage.getItem("token"));
   const [refresh, setRefresh] = useState(0);
+  const [docRefresh, setDocRefresh] = useState(0);
 
   function handleLogin(t) {
     localStorage.setItem("token", t);
@@ -181,7 +184,8 @@ export default function App() {
       </header>
       {token ? (
         <>
-          <Upload token={token} />
+          <Upload token={token} onUploaded={() => setDocRefresh((r) => r + 1)} />
+          <Documents token={token} refreshKey={docRefresh} />
           <QuizPanel token={token} onSaved={() => setRefresh((r) => r + 1)} />
           <SavedQuizzes token={token} refreshKey={refresh} />
         </>

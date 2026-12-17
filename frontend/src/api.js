@@ -66,3 +66,24 @@ export const updateQuestion = (token, id, body) =>
     },
     token
   );
+
+export const listDocuments = (token) => request("/documents", {}, token);
+
+export const getPages = (token, id) => request(`/documents/${id}/pages`, {}, token);
+
+export const savePage = (token, pageId, text) =>
+  request(
+    `/documents/pages/${pageId}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    },
+    token
+  );
+
+export const reindexDocument = (token, id) =>
+  request(`/documents/${id}/reindex`, { method: "POST" }, token);
+
+export const deleteDocument = (token, id) =>
+  request(`/documents/${id}`, { method: "DELETE" }, token);
