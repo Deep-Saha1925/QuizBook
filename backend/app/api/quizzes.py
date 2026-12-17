@@ -1,25 +1,57 @@
 import logging
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_teacher
 from app.database.session import get_db
-from app.models import Teacher
-from app.schemas.quiz import QuizGenerateRequest
+from app.models import Question, Quiz, Teacher
+from app.schemas.quiz import QuestionUpdate, QuizGenerateRequest, QuizSave
 from app.services.generation_service.quiz_generator import generate_quiz
 
 router = APIRouter(prefix="/quizzes", tags=["quizzes"])
 logger = logging.getLogger(__name__)
 
+CurrentTeacher = Annotated[Teacher, Depends(get_current_teacher)]
+DB = Annotated[Session, Depends(get_db)]
+
+
+def _question_dict(q: Question) -> dict:
+    return {
+        "id": q.id,
+        "question": q.question_text,
+        "options": q.options,
+        "correct_index": q.correct_index,
+        "explanation": q.explanation,
+        "difficulty": q.difficulty,
+        "supporting_text": q.supporting_text,
+        "document": q.document_title,
+        "page": q.page_number,
+    }
+
+
+def _own_quiz(db: Session, teacher_id: int, quiz_id: int) -> Quiz:
+    quiz = db.scalar(select(Quiz).where(Quiz.id == quiz_id, Quiz.teacher_id == teacher_id))
+    if quiz is None:
+        raise HTTPException(404, "Quiz not found")
+    return quiz
+
+
+def _own_question(db: Session, teacher_id: int, question_id: int) -> Question:
+    q = db.scalar(
+        select(Question)
+        .join(Quiz)
+        .where(Question.id == question_id, Quiz.teacher_id == teacher_id)
+    )
+    if q is None:
+        raise HTTPException(404, "Question not found")
+    return q
+
 
 @router.post("/generate")
-def generate(
-    data: QuizGenerateRequest,
-    teacher: Annotated[Teacher, Depends(get_current_teacher)],
-    db: Annotated[Session, Depends(get_db)],
-) -> dict:
+def generate(data: QuizGenerateRequest, teacher: CurrentTeacher, db: DB) -> dict:
     try:
         return generate_quiz(db, teacher.id, data)
     except RuntimeError as exc:  # e.g. missing API key
@@ -27,3 +59,80 @@ def generate(
     except Exception:
         logger.exception("Quiz generation failed")
         raise HTTPException(502, "The language model request failed. Try again.")
+
+
+@router.post("", status_code=201)
+def save_quiz(data: QuizSave, teacher: CurrentTeacher, db: DB) -> dict:
+    quiz = Quiz(teacher_id=teacher.id, title=data.title, topic=data.topic)
+    for i, q in enumerate(data.questions):
+        quiz.questions.append(
+            Question(
+                position=i,
+                question_text=q.question,
+                options=q.options,
+                correct_index=q.correct_index,
+                explanation=q.explanation,
+                difficulty=q.difficulty,
+                supporting_text=q.supporting_text,
+                document_title=q.document,
+                page_number=q.page,
+            )
+        )
+    db.add(quiz)
+    db.commit()
+    return {"id": quiz.id, "title": quiz.title, "questions": len(quiz.questions)}
+
+
+@router.get("")
+def list_quizzes(teacher: CurrentTeacher, db: DB) -> list[dict]:
+    quizzes = db.scalars(
+        select(Quiz).where(Quiz.teacher_id == teacher.id).order_by(Quiz.created_at.desc())
+    ).all()
+    return [
+        {
+            "id": z.id,
+            "title": z.title,
+            "topic": z.topic,
+            "created_at": z.created_at.isoformat(),
+            "question_count": len(z.questions),
+        }
+        for z in quizzes
+    ]
+
+
+@router.get("/{quiz_id}")
+def get_quiz(quiz_id: int, teacher: CurrentTeacher, db: DB) -> dict:
+    quiz = _own_quiz(db, teacher.id, quiz_id)
+    return {
+        "id": quiz.id,
+        "title": quiz.title,
+        "topic": quiz.topic,
+        "questions": [_question_dict(q) for q in quiz.questions],
+    }
+
+
+@router.delete("/{quiz_id}", status_code=204)
+def delete_quiz(quiz_id: int, teacher: CurrentTeacher, db: DB) -> Response:
+    db.delete(_own_quiz(db, teacher.id, quiz_id))
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.patch("/questions/{question_id}")
+def update_question(
+    question_id: int, data: QuestionUpdate, teacher: CurrentTeacher, db: DB
+) -> dict:
+    q = _own_question(db, teacher.id, question_id)
+    q.question_text = data.question
+    q.options = data.options
+    q.correct_index = data.correct_index
+    q.explanation = data.explanation
+    db.commit()
+    return _question_dict(q)
+
+
+@router.delete("/questions/{question_id}", status_code=204)
+def delete_question(question_id: int, teacher: CurrentTeacher, db: DB) -> Response:
+    db.delete(_own_question(db, teacher.id, question_id))
+    db.commit()
+    return Response(status_code=204)
