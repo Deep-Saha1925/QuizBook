@@ -29,8 +29,8 @@ RULES:
 
 
 def _norm(text: str) -> str:
-    return re.sub(r"\s+", " ", text).strip().lower()
-
+    """Lowercase and keep only letters/digits, so OCR noise doesn't break matching."""
+    return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
 
 def _build_user_prompt(req: QuizGenerateRequest, chunks: list[RetrievedChunk]) -> str:
     blocks = []
