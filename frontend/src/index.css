@@ -13,3 +13,4 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .correct { background: #dcfce7; font-weight: 600; }
 .details { background: #f1f5f9; padding: 8px 12px; border-radius: 6px; margin-top: 8px; }
 .source { font-size: 13px; color: #64748b; }
+textarea { display: block; width: 100%; box-sizing: border-box; padding: 8px; margin: 8px 0; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 15px; min-height: 60px; }
