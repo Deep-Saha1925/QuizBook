@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     max_upload_mb: int = 20
     tesseract_cmd: str = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
 
+    gemini_api_key: str = ""
+    llm_model: str = "gemini-3.1-flash-lite"
+
 
 @lru_cache
 def get_settings() -> Settings:
