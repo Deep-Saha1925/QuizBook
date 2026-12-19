@@ -9,7 +9,7 @@ from app.api.deps import get_current_teacher
 from app.database.session import get_db
 from app.models import Question, Quiz, Teacher
 from app.schemas.quiz import QuestionUpdate, QuizGenerateRequest, QuizSave
-from app.services.generation_service.quiz_generator import generate_quiz
+from app.services.generation_service.quiz_generator import generate_quiz, regenerate_question
 
 router = APIRouter(prefix="/quizzes", tags=["quizzes"])
 logger = logging.getLogger(__name__)
@@ -136,3 +136,30 @@ def delete_question(question_id: int, teacher: CurrentTeacher, db: DB) -> Respon
     db.delete(_own_question(db, teacher.id, question_id))
     db.commit()
     return Response(status_code=204)
+
+@router.post("/questions/{question_id}/regenerate")
+def regenerate(question_id: int, teacher: CurrentTeacher, db: DB) -> dict:
+    q = _own_question(db, teacher.id, question_id)
+    topic = q.quiz.topic if len(q.quiz.topic) >= 3 else q.question_text
+    existing = [x.question_text for x in q.quiz.questions]
+
+    try:
+        new = regenerate_question(db, teacher.id, topic, q.difficulty, existing)
+    except RuntimeError as exc:
+        raise HTTPException(503, str(exc))
+    except Exception:
+        logger.exception("Question regeneration failed")
+        raise HTTPException(502, "The language model request failed. Try again.")
+
+    if new is None:
+        raise HTTPException(409, "Could not find a new question in your material for this topic.")
+
+    q.question_text = new["question"]
+    q.options = new["options"]
+    q.correct_index = new["correct_index"]
+    q.explanation = new["explanation"]
+    q.supporting_text = new["supporting_text"]
+    q.document_title = new["document"]
+    q.page_number = new["page"]
+    db.commit()
+    return _question_dict(q)
