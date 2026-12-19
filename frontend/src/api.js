@@ -87,3 +87,6 @@ export const reindexDocument = (token, id) =>
 
 export const deleteDocument = (token, id) =>
   request(`/documents/${id}`, { method: "DELETE" }, token);
+
+export const regenerateQuestion = (token, id) =>
+  request(`/quizzes/questions/${id}/regenerate`, { method: "POST" }, token);
