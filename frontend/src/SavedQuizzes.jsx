@@ -47,6 +47,11 @@ export default function SavedQuizzes({ token, refreshKey }) {
     setOpen({ ...open, questions: open.questions.map((q) => (q.id === qid ? updated : q)) });
   }
 
+  async function regenQuestion(qid) {
+    const updated = await api.regenerateQuestion(token, qid);
+    setOpen({ ...open, questions: open.questions.map((q) => (q.id === qid ? updated : q)) });
+  }
+
   return (
     <div className="card">
       <h2>3. Saved quizzes</h2>
