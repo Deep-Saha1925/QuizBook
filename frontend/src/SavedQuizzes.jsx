@@ -76,6 +76,7 @@ export default function SavedQuizzes({ token, refreshKey }) {
               number={i + 1}
               onDelete={() => removeQuestion(q.id)}
               onSave={(body) => saveQuestion(q.id, body)}
+              onRegenerate={() => regenQuestion(q.id)}
             />
           ))}
         </div>
