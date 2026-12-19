@@ -96,6 +96,7 @@ export default function QuestionCard({ q, number, onDelete, onSave, onRegenerate
             {busy ? "Regenerating..." : "Regenerate"}
           </button>
         )}
+        {error && <p className="error">{error}</p>}
       </div>
       {show && (
         <div className="details">
