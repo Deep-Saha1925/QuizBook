@@ -107,3 +107,26 @@ def generate_quiz(db: Session, teacher_id: int, req: QuizGenerateRequest) -> dic
 
     message = None if output else "The material did not support any valid questions."
     return {"questions": output, "dropped": dropped, "message": message}
+
+def regenerate_question(
+    db: Session,
+    teacher_id: int,
+    topic: str,
+    difficulty: str,
+    existing_questions: list[str],
+    threshold: float = 0.85,
+) -> dict | None:
+    """Generate a few candidates and return the first one that is new, or None."""
+    req = QuizGenerateRequest(topic=topic, num_questions=5, difficulty=difficulty)
+    candidates = generate_quiz(db, teacher_id, req)["questions"]
+    if not candidates:
+        return None
+
+    existing_vecs = embed_texts(existing_questions) if existing_questions else []
+    cand_vecs = embed_texts([c["question"] for c in candidates])
+    for cand, vec in zip(candidates, cand_vecs):
+        # unit-length vectors, so the dot product is the cosine similarity
+        too_similar = any(sum(a * b for a, b in zip(vec, e)) >= threshold for e in existing_vecs)
+        if not too_similar:
+            return cand
+    return None
