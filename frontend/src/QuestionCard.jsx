@@ -1,9 +1,10 @@
 import { useState } from "react";
 
-export default function QuestionCard({ q, number, onDelete, onSave }) {
+export default function QuestionCard({ q, number, onDelete, onSave, onRegenerate }) {
   const [show, setShow] = useState(false);
   const [draft, setDraft] = useState(null); // null = not editing
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   function startEdit() {
     setDraft({
@@ -12,6 +13,19 @@ export default function QuestionCard({ q, number, onDelete, onSave }) {
       correct_index: q.correct_index,
       explanation: q.explanation,
     });
+  }
+
+  async function regen() {
+    setError("");
+    setBusy(true);
+    try {
+      await onRegenerate();
+      setShow(false);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function save() {
@@ -77,6 +91,11 @@ export default function QuestionCard({ q, number, onDelete, onSave }) {
         </button>
         {onSave && <button className="secondary" onClick={startEdit}>Edit</button>}
         {onDelete && <button className="secondary" onClick={onDelete}>Delete</button>}
+        {onRegenerate && (
+          <button className="secondary" onClick={regen} disabled={busy}>
+            {busy ? "Regenerating..." : "Regenerate"}
+          </button>
+        )}
       </div>
       {show && (
         <div className="details">
