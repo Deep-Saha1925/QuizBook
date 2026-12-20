@@ -2,44 +2,69 @@
 
 **Turn your study material into quizzes.**
 
-QuizBook is an educational platform for teachers. Teachers upload textbook
-photos, scans, or PDFs; QuizBook extracts the text with OCR, indexes it using
-embeddings and a vector database, and uses Retrieval-Augmented Generation (RAG)
-to generate quizzes grounded in the teacher's own material, with source and
-page references.
+Teachers upload textbook photos, scans or PDFs. QuizBook extracts the text (OCR),
+indexes it with embeddings in PostgreSQL + pgvector, and uses Retrieval-Augmented
+Generation (RAG) to create quizzes grounded in the teacher's own material, with
+source and page references.
 
-## Tech stack
+## How it works
 
-- **Backend:** Python 3.12, FastAPI, Pydantic, SQLAlchemy 2.x, Alembic
-- **Database:** PostgreSQL + pgvector (Docker Compose)
-- **OCR:** Tesseract, pytesseract, PyMuPDF, OpenCV, Pillow
-- **Embeddings:** Sentence Transformers (all-MiniLM-L6-v2)
-- **LLM:** API-based, provider-agnostic
-- **Frontend:** React + Vite
+Upload -> OCR / PDF text -> review & correct -> chunk -> embed (MiniLM, 384 dims)
+-> pgvector. Quiz request -> embed query -> Top-K search (filtered by teacher) ->
+LLM with retrieved chunks -> JSON -> Pydantic validation -> grounding + duplicate
+checks -> saved quiz.
 
-## Roadmap
+## Stack
 
-- [x] Phase 1: Requirements, architecture, planning (in progress)
-- [ ] Phase 2: Python environment, FastAPI intro
-- [ ] Phase 3: PostgreSQL + pgvector with Docker
-- [ ] Phase 4: Database design and SQLAlchemy
-- [ ] Phase 5: Teacher authentication
-- [ ] Phase 6: Image and PDF upload APIs
-- [ ] Phase 7: Image processing and OCR
-- [ ] Phase 8: PDF text extraction
-- [ ] Phase 9: Cleaning, chunking, metadata
-- [ ] Phase 10: Embeddings
-- [ ] Phase 11: Vector storage (pgvector)
-- [ ] Phase 12: Semantic search
-- [ ] Phase 13: Manual RAG pipeline
-- [ ] Phase 14: LLM integration
-- [ ] Phase 15: Quiz generation + validation
-- [ ] Phase 16: LangChain comparison
-- [ ] Phase 17: Quiz persistence
-- [ ] Phase 18: React frontend
-- [ ] Phase 19: Frontend-backend integration
-- [ ] Phase 20: Testing, security, deployment
+FastAPI, SQLAlchemy 2, Alembic, PostgreSQL + pgvector (Docker), Tesseract,
+OpenCV, PyMuPDF, Sentence Transformers, Gemini API (behind a swappable wrapper),
+React + Vite.
 
-## Status
+## Setup (Windows, PowerShell)
 
-Project skeleton created. No runnable code yet.
+Requirements: Python 3.12, Node 20+, Docker Desktop, Tesseract
+(`winget install --id UB-Mannheim.TesseractOCR -e`).
+
+1. Database settings: copy `.env.example` to `.env` in the project root and set
+   a password.
+2. Start the database: `docker compose up -d` (it listens on host port 5433).
+3. Backend:
+   ```powershell
+   cd backend
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   pip install torch --index-url https://download.pytorch.org/whl/cpu
+   pip install -r requirements.txt
+   copy .env.example .env      # then fill in DATABASE_URL, JWT_SECRET_KEY, GEMINI_API_KEY
+   alembic upgrade head
+   uvicorn app.main:app --reload
+   ```
+4. Frontend (second terminal):
+   ```powershell
+   cd frontend
+   npm install
+   npm run dev
+   ```
+5. Open http://localhost:5173 (API docs at http://127.0.0.1:8000/docs).
+
+Generate a JWT secret with:
+`python -c "import secrets; print(secrets.token_hex(32))"`
+
+## Features
+
+- [x] Teacher registration and login (Argon2 + JWT)
+- [x] Image and PDF upload, OCR, direct PDF text extraction
+- [x] OCR text review and re-indexing
+- [x] Recursive chunking with overlap
+- [x] Embeddings + pgvector semantic search with teacher isolation
+- [x] LLM quiz generation with Pydantic validation and source grounding
+- [x] Save, edit, delete quizzes; regenerate single questions
+- [x] Retrieval evaluation script (Precision@K, Recall@K, MRR)
+- [ ] LangChain comparison
+- [ ] Tests, hybrid search, reranking, deployment
+- [ ] True/False, short-answer and fill-in-the-blank questions
+
+## Experiments
+
+`backend/experiments/` holds standalone demos: embeddings, OCR, chunking, LLM
+calls, retrieval evaluation.
