@@ -1,0 +1,44 @@
+import pytest
+from pydantic import ValidationError
+
+from app.schemas.quiz import MCQ
+from app.services.chunking_service.chunker import chunk_text
+
+VALID = {
+    "question": "What is the topmost node called?",
+    "options": ["Root", "Leaf", "Branch", "Edge"],
+    "correct_index": 0,
+    "explanation": "It is the root.",
+    "difficulty": "easy",
+    "source_chunk_id": 1,
+    "supporting_text": "The topmost node is called the root.",
+}
+
+
+def test_valid_mcq_is_accepted():
+    assert MCQ.model_validate(VALID).correct_index == 0
+
+
+def test_bad_mcqs_are_rejected():
+    with pytest.raises(ValidationError):  # only 3 options
+        MCQ.model_validate({**VALID, "options": ["a", "b", "c"]})
+    with pytest.raises(ValidationError):  # correct_index out of range
+        MCQ.model_validate({**VALID, "correct_index": 4})
+    with pytest.raises(ValidationError):  # duplicate options
+        MCQ.model_validate({**VALID, "options": ["Root", "root", "Leaf", "Edge"]})
+    with pytest.raises(ValidationError):  # unknown difficulty
+        MCQ.model_validate({**VALID, "difficulty": "impossible"})
+
+
+TEXT = " ".join(f"Sentence number {i} talks about trees." for i in range(40))
+
+
+def test_chunks_respect_the_size_limit():
+    chunks = chunk_text(TEXT, chunk_size=200, overlap=0)
+    assert len(chunks) > 1
+    assert all(0 < len(c) <= 200 for c in chunks)
+
+
+def test_overlap_repeats_the_end_of_the_previous_chunk():
+    chunks = chunk_text(TEXT, chunk_size=200, overlap=50)
+    assert chunks[0][-20:] in chunks[1]
