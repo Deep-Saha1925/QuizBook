@@ -42,3 +42,27 @@ def test_chunks_respect_the_size_limit():
 def test_overlap_repeats_the_end_of_the_previous_chunk():
     chunks = chunk_text(TEXT, chunk_size=200, overlap=50)
     assert chunks[0][-20:] in chunks[1]
+
+from app.schemas.quiz import FillBlank, TrueFalse
+
+COMMON = {
+    "explanation": "Because the text says so.",
+    "difficulty": "easy",
+    "source_chunk_id": 1,
+    "supporting_text": "The topmost node is called the root.",
+}
+
+
+def test_true_false_and_fill_blank_models():
+    assert TrueFalse.model_validate(
+        {**COMMON, "question": "The topmost node is called the leaf.", "correct_answer": False}
+    ).correct_answer is False
+
+    assert FillBlank.model_validate(
+        {**COMMON, "question": "The topmost node is called the _____.", "answer": "root"}
+    ).answer == "root"
+
+    with pytest.raises(ValidationError):  # no blank in the sentence
+        FillBlank.model_validate(
+            {**COMMON, "question": "The topmost node is called the root.", "answer": "root"}
+        )
