@@ -40,6 +40,8 @@ class Question(Base):
     correct_index: Mapped[int]
     explanation: Mapped[str] = mapped_column(Text, default="")
     difficulty: Mapped[str] = mapped_column(String(10))
+    question_type: Mapped[str] = mapped_column(String(20), default="mcq", server_default="mcq")
+    answer_text: Mapped[str] = mapped_column(Text, default="", server_default="")
     supporting_text: Mapped[str] = mapped_column(Text, default="")
     document_title: Mapped[str] = mapped_column(String(200), default="")
     page_number: Mapped[int | None] = mapped_column(default=None)
