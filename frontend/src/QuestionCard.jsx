@@ -1,18 +1,37 @@
 import { useState } from "react";
 
+const LABELS = {
+  mcq: "multiple choice",
+  true_false: "true/false",
+  short_answer: "short answer",
+  fill_blank: "fill in the blank",
+};
+
 export default function QuestionCard({ q, number, onDelete, onSave, onRegenerate }) {
   const [show, setShow] = useState(false);
   const [draft, setDraft] = useState(null); // null = not editing
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const hasOptions = q.options && q.options.length > 0;
 
   function startEdit() {
     setDraft({
       question: q.question,
-      options: [...q.options],
+      options: [...(q.options || [])],
       correct_index: q.correct_index,
       explanation: q.explanation,
+      answer_text: q.answer_text || "",
     });
+  }
+
+  async function save() {
+    setError("");
+    try {
+      await onSave(draft);
+      setDraft(null);
+    } catch (e) {
+      setError(e.message);
+    }
   }
 
   async function regen() {
@@ -25,16 +44,6 @@ export default function QuestionCard({ q, number, onDelete, onSave, onRegenerate
       setError(e.message);
     } finally {
       setBusy(false);
-    }
-  }
-
-  async function save() {
-    setError("");
-    try {
-      await onSave(draft);
-      setDraft(null);
-    } catch (e) {
-      setError(e.message);
     }
   }
 
@@ -64,6 +73,13 @@ export default function QuestionCard({ q, number, onDelete, onSave, onRegenerate
             />
           </div>
         ))}
+        {!hasOptions && (
+          <input
+            placeholder="Correct answer"
+            value={draft.answer_text}
+            onChange={(e) => setDraft({ ...draft, answer_text: e.target.value })}
+          />
+        )}
         <textarea
           value={draft.explanation}
           onChange={(e) => setDraft({ ...draft, explanation: e.target.value })}
@@ -80,22 +96,27 @@ export default function QuestionCard({ q, number, onDelete, onSave, onRegenerate
   return (
     <div className="question">
       <strong>Q{number}. {q.question}</strong>
-      <ol type="A">
-        {q.options.map((opt, i) => (
-          <li key={i} className={show && i === q.correct_index ? "correct" : ""}>{opt}</li>
-        ))}
-      </ol>
+      {hasOptions && (
+        <ol type="A">
+          {q.options.map((opt, i) => (
+            <li key={i} className={show && i === q.correct_index ? "correct" : ""}>{opt}</li>
+          ))}
+        </ol>
+      )}
+      {!hasOptions && show && (
+        <p className="correct" style={{ padding: "4px 8px" }}>Answer: {q.answer_text}</p>
+      )}
       <div className="row">
         <button className="secondary" onClick={() => setShow(!show)}>
           {show ? "Hide answer" : "Show answer"}
         </button>
         {onSave && <button className="secondary" onClick={startEdit}>Edit</button>}
-        {onDelete && <button className="secondary" onClick={onDelete}>Delete</button>}
         {onRegenerate && (
           <button className="secondary" onClick={regen} disabled={busy}>
             {busy ? "Regenerating..." : "Regenerate"}
           </button>
         )}
+        {onDelete && <button className="secondary" onClick={onDelete}>Delete</button>}
       </div>
       {show && (
         <div className="details">
@@ -103,7 +124,9 @@ export default function QuestionCard({ q, number, onDelete, onSave, onRegenerate
           <p><b>Source text:</b> "{q.supporting_text}"</p>
         </div>
       )}
-      <p className="source">{q.document} · page {q.page} · {q.difficulty}</p>
+      <p className="source">
+        {LABELS[q.type] || "multiple choice"} · {q.document} · page {q.page} · {q.difficulty}
+      </p>
       {error && <p className="error">{error}</p>}
     </div>
   );
