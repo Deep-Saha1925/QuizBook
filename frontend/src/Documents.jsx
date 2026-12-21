@@ -73,15 +73,16 @@ export default function Documents({ token, refreshKey }) {
   return (
     <div className="card">
       <h2>Your documents</h2>
-      {docs.length === 0 && <p className="source">No documents yet.</p>}
+      {docs.length === 0 && <p className="empty">No documents yet. Upload one above.</p>}
       {docs.map((d) => (
-        <div className="row" key={d.id} style={{ alignItems: "center", margin: "6px 0" }}>
-          <span style={{ flex: 1 }}>
-            <b>{d.title}</b> <span className="source">({d.pages} pages, {d.status})</span>
-          </span>
+        <div className="item" key={d.id}>
+          <div className="item-title">
+            {d.title}
+            <small>{d.pages} page(s) · {d.status}</small>
+          </div>
           <button onClick={() => review(d)}>Review text</button>
           <button className="secondary" onClick={() => reindex(d)}>Re-index</button>
-          <button className="secondary" onClick={() => remove(d)}>Delete</button>
+          <button className="danger" onClick={() => remove(d)}>Delete</button>
         </div>
       ))}
       {msg && <p className="ok">{msg}</p>}

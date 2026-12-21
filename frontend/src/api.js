@@ -5,6 +5,12 @@ async function request(path, options = {}, token) {
   if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(BASE + path, { ...options, headers });
   const data = await res.json().catch(() => null);
+  
+  if (res.status === 401 && token) {
+    localStorage.removeItem("token");
+    window.location.reload(); // back to the login screen
+  }
+  
   if (!res.ok) {
     const detail = data?.detail;
     throw new Error(
