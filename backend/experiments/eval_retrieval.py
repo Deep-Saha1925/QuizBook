@@ -1,4 +1,5 @@
 import re
+import sys
 
 from sqlalchemy import select
 
@@ -8,6 +9,8 @@ from app.services.retrieval_service.retriever import search_chunks
 
 TEACHER_ID = 1
 K = 5
+
+MODE = sys.argv[1] if len(sys.argv) > 1 else "hybrid"
 
 # EDIT THIS: queries about YOUR uploaded material.
 # "keywords": a chunk is relevant if it contains ANY of these words/phrases.
@@ -30,13 +33,13 @@ def is_relevant(content: str, keywords: list[str]) -> bool:
 
 db = SessionLocal()
 all_chunks = db.scalars(select(Chunk).where(Chunk.teacher_id == TEACHER_ID)).all()
-print(f"Teacher {TEACHER_ID} has {len(all_chunks)} chunks. K={K}\n")
+print(f"Mode={MODE}. Teacher {TEACHER_ID} has {len(all_chunks)} chunks. K={K}\n")
 
 precisions, recalls, rrs = [], [], []
 
 for t in TESTS:
     total_relevant = sum(is_relevant(c.content, t["keywords"]) for c in all_chunks)
-    hits = search_chunks(db, TEACHER_ID, t["query"], top_k=K, min_similarity=0.0)
+    hits = search_chunks(db, TEACHER_ID, t["query"], top_k=K, min_similarity=0.0, mode=MODE)
     flags = [is_relevant(h.content, t["keywords"]) for h in hits]
 
     precision = sum(flags) / K

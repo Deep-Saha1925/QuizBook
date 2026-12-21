@@ -1,10 +1,15 @@
+import re
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Chunk, Document, Page
 from app.services.embedding_service.embedder import embed_texts
+
+POOL = 20     # candidates taken from each search before merging
+RRF_K = 60    # standard constant for Reciprocal Rank Fusion
+
 
 @dataclass
 class RetrievedChunk:
@@ -15,6 +20,38 @@ class RetrievedChunk:
     similarity: float
 
 
+def _vector_ranked(db: Session, teacher_id: int, query_vec, document_ids) -> list[int]:
+    """Chunk ids ordered by meaning (cosine distance)."""
+    distance = Chunk.embedding.cosine_distance(query_vec)
+    stmt = (
+        select(Chunk.id)
+        .where(Chunk.teacher_id == teacher_id, Chunk.embedding.is_not(None))
+        .order_by(distance)
+        .limit(POOL)
+    )
+    if document_ids:
+        stmt = stmt.where(Chunk.document_id.in_(document_ids))
+    return list(db.scalars(stmt))
+
+
+def _keyword_ranked(db: Session, teacher_id: int, query: str, document_ids) -> list[int]:
+    """Chunk ids ordered by full-text rank. Matches chunks containing ANY query word."""
+    words = re.findall(r"[A-Za-z0-9]+", query.lower())  # letters/digits only: safe to embed in a tsquery
+    if not words:
+        return []
+    tsq = func.to_tsquery("english", " | ".join(words))
+    rank = func.ts_rank_cd(Chunk.content_tsv, tsq)
+    stmt = (
+        select(Chunk.id)
+        .where(Chunk.teacher_id == teacher_id, Chunk.content_tsv.bool_op("@@")(tsq))
+        .order_by(rank.desc())
+        .limit(POOL)
+    )
+    if document_ids:
+        stmt = stmt.where(Chunk.document_id.in_(document_ids))
+    return list(db.scalars(stmt))
+
+
 def search_chunks(
     db: Session,
     teacher_id: int,
@@ -22,26 +59,42 @@ def search_chunks(
     top_k: int = 5,
     min_similarity: float = 0.2,
     document_ids: list[int] | None = None,
+    mode: str = "hybrid",  # "hybrid" or "vector"
 ) -> list[RetrievedChunk]:
     query_vec = embed_texts([query])[0]
-    distance = Chunk.embedding.cosine_distance(query_vec)
 
-    stmt = (
+    # 1) two rankings of candidate chunk ids
+    rankings = [_vector_ranked(db, teacher_id, query_vec, document_ids)]
+    if mode == "hybrid":
+        rankings.append(_keyword_ranked(db, teacher_id, query, document_ids))
+
+    # 2) Reciprocal Rank Fusion: sum 1/(k + rank) over the rankings
+    scores: dict[int, float] = {}
+    for ranking in rankings:
+        for rank, chunk_id in enumerate(ranking, start=1):
+            scores[chunk_id] = scores.get(chunk_id, 0.0) + 1.0 / (RRF_K + rank)
+    if not scores:
+        return []
+
+    # 3) load the candidates with their real cosine similarity (teacher filter again)
+    distance = Chunk.embedding.cosine_distance(query_vec)
+    rows = db.execute(
         select(Chunk, Page.page_number, Document.title, distance.label("distance"))
         .join(Page, Chunk.page_id == Page.id)
         .join(Document, Chunk.document_id == Document.id)
-        .where(Chunk.teacher_id == teacher_id, Chunk.embedding.is_not(None))
-        .order_by(distance)
-        .limit(top_k)
-    )
-    if document_ids:
-        stmt = stmt.where(Chunk.document_id.in_(document_ids))
+        .where(
+            Chunk.id.in_(list(scores)),
+            Chunk.teacher_id == teacher_id,
+            Chunk.embedding.is_not(None),
+        )
+    ).all()
 
-    results = []
-    for chunk, page_number, title, dist in db.execute(stmt):
+    # 4) best fused score first; the similarity threshold still guards every result
+    results: list[RetrievedChunk] = []
+    for chunk, page_number, title, dist in sorted(rows, key=lambda r: scores[r[0].id], reverse=True):
         similarity = 1.0 - float(dist)
         if similarity >= min_similarity:
-            results.append(
-                RetrievedChunk(chunk.id, chunk.content, title, page_number, similarity)
-            )
+            results.append(RetrievedChunk(chunk.id, chunk.content, title, page_number, similarity))
+        if len(results) == top_k:
+            break
     return results
