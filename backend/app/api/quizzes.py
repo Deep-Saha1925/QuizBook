@@ -29,6 +29,8 @@ def _question_dict(q: Question) -> dict:
         "supporting_text": q.supporting_text,
         "document": q.document_title,
         "page": q.page_number,
+        "type": q.question_type,
+        "answer_text": q.answer_text,
     }
 
 
