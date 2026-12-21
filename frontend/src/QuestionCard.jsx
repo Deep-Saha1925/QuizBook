@@ -124,9 +124,11 @@ export default function QuestionCard({ q, number, onDelete, onSave, onRegenerate
           <p><b>Source text:</b> "{q.supporting_text}"</p>
         </div>
       )}
-      <p className="source">
-        {LABELS[q.type] || "multiple choice"} · {q.document} · page {q.page} · {q.difficulty}
-      </p>
+      <div className="meta">
+        <span className="badge">{LABELS[q.type] || "multiple choice"}</span>
+        <span className={`badge ${q.difficulty}`}>{q.difficulty}</span>
+        <span className="source">{q.document} · page {q.page}</span>
+      </div>
       {error && <p className="error">{error}</p>}
     </div>
   );

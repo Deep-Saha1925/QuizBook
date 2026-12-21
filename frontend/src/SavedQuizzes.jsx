@@ -54,16 +54,17 @@ export default function SavedQuizzes({ token, refreshKey }) {
 
   return (
     <div className="card">
-      <h2>3. Saved quizzes</h2>
+      <h2>My quizzes</h2>
       {error && <p className="error">{error}</p>}
-      {quizzes.length === 0 && <p className="source">No saved quizzes yet.</p>}
+      {quizzes.length === 0 && <p className="empty">No saved quizzes yet. Create one in the "Create quiz" tab.</p>}
       {quizzes.map((z) => (
-        <div className="row" key={z.id} style={{ alignItems: "center", margin: "6px 0" }}>
-          <span style={{ flex: 1 }}>
-            <b>{z.title}</b> <span className="source">({z.question_count} questions)</span>
-          </span>
+        <div className="item" key={z.id}>
+          <div className="item-title">
+            {z.title}
+            <small>{z.question_count} questions</small>
+          </div>
           <button onClick={() => openQuiz(z.id)}>Open</button>
-          <button className="secondary" onClick={() => removeQuiz(z.id)}>Delete</button>
+          <button className="danger" onClick={() => removeQuiz(z.id)}>Delete</button>
         </div>
       ))}
       {open && (
