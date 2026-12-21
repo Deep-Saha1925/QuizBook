@@ -87,6 +87,7 @@ function QuizPanel({ token, onSaved }) {
   const [topic, setTopic] = useState("");
   const [count, setCount] = useState(5);
   const [difficulty, setDifficulty] = useState("medium");
+  const [questionType, setQuestionType] = useState("mcq");
   const [busy, setBusy] = useState(false);
   const [quiz, setQuiz] = useState(null);
   const [error, setError] = useState("");
@@ -103,6 +104,7 @@ function QuizPanel({ token, onSaved }) {
         topic,
         num_questions: Number(count),
         difficulty,
+        question_type: questionType,
       });
       setQuiz(result);
       setTitle(topic);
@@ -134,6 +136,12 @@ function QuizPanel({ token, onSaved }) {
           <option>easy</option>
           <option>medium</option>
           <option>hard</option>
+        </select>
+        <select value={questionType} onChange={(e) => setQuestionType(e.target.value)}>
+          <option value="mcq">Multiple choice</option>
+          <option value="true_false">True / False</option>
+          <option value="short_answer">Short answer</option>
+          <option value="fill_blank">Fill in the blank</option>
         </select>
       </div>
       <button onClick={generate} disabled={busy || topic.length < 3}>
