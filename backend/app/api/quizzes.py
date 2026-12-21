@@ -78,6 +78,8 @@ def save_quiz(data: QuizSave, teacher: CurrentTeacher, db: DB) -> dict:
                 supporting_text=q.supporting_text,
                 document_title=q.document,
                 page_number=q.page,
+                question_type=q.type,
+                answer_text=q.answer_text,
             )
         )
     db.add(quiz)
@@ -129,6 +131,7 @@ def update_question(
     q.options = data.options
     q.correct_index = data.correct_index
     q.explanation = data.explanation
+    q.answer_text = data.answer_text
     db.commit()
     return _question_dict(q)
 
@@ -146,7 +149,7 @@ def regenerate(question_id: int, teacher: CurrentTeacher, db: DB) -> dict:
     existing = [x.question_text for x in q.quiz.questions]
 
     try:
-        new = regenerate_question(db, teacher.id, topic, q.difficulty, existing)
+        new = regenerate_question(db, teacher.id, topic, q.difficulty, existing, q.question_type)
     except RuntimeError as exc:
         raise HTTPException(503, str(exc))
     except Exception:
@@ -159,6 +162,7 @@ def regenerate(question_id: int, teacher: CurrentTeacher, db: DB) -> dict:
     q.question_text = new["question"]
     q.options = new["options"]
     q.correct_index = new["correct_index"]
+    q.answer_text = new["answer_text"]
     q.explanation = new["explanation"]
     q.supporting_text = new["supporting_text"]
     q.document_title = new["document"]
