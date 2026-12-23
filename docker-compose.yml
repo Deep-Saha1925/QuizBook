@@ -18,5 +18,30 @@ services:
       timeout: 3s
       retries: 10
 
+  backend:
+    build: ./backend
+    container_name: quizbook-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      LLM_MODEL: ${LLM_MODEL:-gemini-3.1-flash-lite}
+      TESSERACT_CMD: /usr/bin/tesseract
+      UPLOAD_DIR: /data/uploads
+      ENVIRONMENT: production
+      HF_HOME: /models
+    ports:
+      - "8000:8000"
+    volumes:
+      - quizbook_uploads:/data/uploads
+      - quizbook_models:/models
+    mem_limit: 2g
+
 volumes:
   quizbook_pgdata:
+  quizbook_uploads:
+  quizbook_models:
