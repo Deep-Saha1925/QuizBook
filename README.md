@@ -60,9 +60,10 @@ Generate a JWT secret with:
 - [x] LLM quiz generation with Pydantic validation and source grounding
 - [x] Save, edit, delete quizzes; regenerate single questions
 - [x] Retrieval evaluation script (Precision@K, Recall@K, MRR)
-- [ ] LangChain comparison
-- [ ] Tests, hybrid search, reranking, deployment
-- [ ] True/False, short-answer and fill-in-the-blank questions
+- [x] LangChain comparison
+- [x] Tests, hybrid search, reranking, deployment
+- [x] True/False, short-answer and fill-in-the-blank questions
+- [x] PDF export (student copy and answer key)
 
 ## Experiments
 
