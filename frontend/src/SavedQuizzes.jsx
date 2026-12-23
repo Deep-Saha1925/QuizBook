@@ -52,6 +52,15 @@ export default function SavedQuizzes({ token, refreshKey }) {
     setOpen({ ...open, questions: open.questions.map((q) => (q.id === qid ? updated : q)) });
   }
 
+    async function exportPdf(quiz, withAnswers) {
+    setError("");
+    try {
+      await api.downloadQuizPdf(token, quiz.id, withAnswers, quiz.title);
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
   return (
     <div className="card">
       <h2>My quizzes</h2>
@@ -64,6 +73,8 @@ export default function SavedQuizzes({ token, refreshKey }) {
             <small>{z.question_count} questions</small>
           </div>
           <button onClick={() => openQuiz(z.id)}>Open</button>
+          <button className="secondary" onClick={() => exportPdf(z, false)}>Student PDF</button>
+          <button className="secondary" onClick={() => exportPdf(z, true)}>Answer key PDF</button>
           <button className="danger" onClick={() => removeQuiz(z.id)}>Delete</button>
         </div>
       ))}

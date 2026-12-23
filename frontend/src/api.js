@@ -10,7 +10,7 @@ async function request(path, options = {}, token) {
     localStorage.removeItem("token");
     window.location.reload(); // back to the login screen
   }
-  
+
   if (!res.ok) {
     const detail = data?.detail;
     throw new Error(
@@ -96,3 +96,22 @@ export const deleteDocument = (token, id) =>
 
 export const regenerateQuestion = (token, id) =>
   request(`/quizzes/questions/${id}/regenerate`, { method: "POST" }, token);
+
+export async function downloadQuizPdf(token, id, withAnswers, title) {
+  const res = await fetch(`${BASE}/quizzes/${id}/pdf?answers=${withAnswers}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401) {
+    localStorage.removeItem("token");
+    window.location.reload();
+  }
+  if (!res.ok) throw new Error("Could not create the PDF.");
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${title}${withAnswers ? " - answer key" : ""}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
