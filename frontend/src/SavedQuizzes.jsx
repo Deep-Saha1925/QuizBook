@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, Fragment } from "react";
 import * as api from "./api";
 import QuestionCard from "./QuestionCard";
 
@@ -66,18 +66,46 @@ export default function SavedQuizzes({ token, refreshKey }) {
       <h2>My quizzes</h2>
       {error && <p className="error">{error}</p>}
       {quizzes.length === 0 && <p className="empty">No saved quizzes yet. Create one in the "Create quiz" tab.</p>}
-      {quizzes.map((z) => (
-        <div className="item" key={z.id}>
-          <div className="item-title">
-            {z.title}
-            <small>{z.question_count} questions</small>
-          </div>
-          <button onClick={() => openQuiz(z.id)}>Open</button>
-          <button className="secondary" onClick={() => exportPdf(z, false)}>Student PDF</button>
-          <button className="secondary" onClick={() => exportPdf(z, true)}>Answer key PDF</button>
-          <button className="danger" onClick={() => removeQuiz(z.id)}>Delete</button>
-        </div>
-      ))}
+      {quizzes.map((z) => {
+        const isOpen = open?.id === z.id;
+        return (
+          <Fragment key={z.id}>
+            <div className="item">
+              <div className="item-title">
+                {z.title}
+                <small>{z.question_count} questions</small>
+              </div>
+              <button onClick={() => (isOpen ? setOpen(null) : openQuiz(z.id))}>
+                {isOpen ? "Close" : "Open"}
+              </button>
+              <button className="secondary" onClick={() => exportPdf(z, false)}>Student PDF</button>
+              <button className="secondary" onClick={() => exportPdf(z, true)}>Answer key PDF</button>
+              <button className="danger" onClick={() => removeQuiz(z.id)}>Delete</button>
+            </div>
+
+            {isOpen && (
+              <div className="open-quiz">
+                {open.questions.length === 0 && (
+                  <p className="empty">No questions left in this quiz.</p>
+                )}
+                {open.questions.map((q, i) => (
+                  <QuestionCard
+                    key={q.id}
+                    q={q}
+                    number={i + 1}
+                    onDelete={() => removeQuestion(q.id)}
+                    onSave={(body) => saveQuestion(q.id, body)}
+                    onRegenerate={() => regenQuestion(q.id)}
+                  />
+                ))}
+                <div className="row">
+                  <button className="secondary" onClick={() => setOpen(null)}>Close quiz</button>
+                </div>
+              </div>
+            )}
+          </Fragment>
+        );
+      })}
       {open && (
         <div>
           <h3>{open.title}</h3>
