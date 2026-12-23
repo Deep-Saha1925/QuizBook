@@ -91,3 +91,16 @@ def test_quizzes_are_private_to_their_owner(client, make_teacher):
     # the owner's quiz is untouched
     still = client.get(f"/quizzes/{quiz_id}", headers=h1).json()
     assert still["questions"][0]["question"].startswith("What is the topmost")
+
+def test_pdf_export_works_for_owner_only(client, make_teacher):
+    h1 = make_teacher("one@example.com")
+    h2 = make_teacher("two@example.com")
+    quiz_id = client.post("/quizzes", json=QUIZ, headers=h1).json()["id"]
+
+    for answers in ("false", "true"):
+        r = client.get(f"/quizzes/{quiz_id}/pdf?answers={answers}", headers=h1)
+        assert r.status_code == 200
+        assert r.headers["content-type"] == "application/pdf"
+        assert r.content.startswith(b"%PDF")
+
+    assert client.get(f"/quizzes/{quiz_id}/pdf", headers=h2).status_code == 404

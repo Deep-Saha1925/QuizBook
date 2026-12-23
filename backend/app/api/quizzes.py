@@ -1,9 +1,11 @@
 import logging
 from typing import Annotated
+import re
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from app.services.export_service.pdf import build_quiz_pdf
 
 from app.api.deps import get_current_teacher
 from app.database.session import get_db
@@ -169,3 +171,15 @@ def regenerate(question_id: int, teacher: CurrentTeacher, db: DB) -> dict:
     q.page_number = new["page"]
     db.commit()
     return _question_dict(q)
+
+@router.get("/{quiz_id}/pdf")
+def export_pdf(quiz_id: int, teacher: CurrentTeacher, db: DB, answers: bool = False) -> Response:
+    quiz = _own_quiz(db, teacher.id, quiz_id)  # same ownership check as every other route
+    pdf = build_quiz_pdf(quiz, with_answers=answers)
+    name = re.sub(r"[^A-Za-z0-9]+", "_", quiz.title).strip("_") or "quiz"
+    suffix = "_answer_key" if answers else ""
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{name}{suffix}.pdf"'},
+    )
