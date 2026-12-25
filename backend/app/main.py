@@ -6,18 +6,23 @@ from fastapi.middleware.cors import CORSMiddleware
 
 settings = get_settings()
 
+is_prod = settings.environment == "production"
+
 app = FastAPI(
     title=settings.app_name,
     description="Turn your study material into quizzes.",
     version="0.1.0",
     debug=settings.debug,
+    docs_url=None if is_prod else "/docs",
+    redoc_url=None,
+    openapi_url=None if is_prod else "/openapi.json",
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=settings.cors_origin_list,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 app.include_router(health.router)
