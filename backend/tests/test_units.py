@@ -66,3 +66,14 @@ def test_true_false_and_fill_blank_models():
         FillBlank.model_validate(
             {**COMMON, "question": "The topmost node is called the root.", "answer": "root"}
         )
+
+from app.core.config import Settings
+
+def test_production_refuses_weak_secret_and_wildcard_cors():
+    base = dict(database_url="postgresql+psycopg://u:p@localhost/db", environment="production")
+    with pytest.raises(ValidationError):  # secret too short
+        Settings(_env_file=None, jwt_secret_key="short", **base)
+    with pytest.raises(ValidationError):  # wildcard CORS
+        Settings(_env_file=None, jwt_secret_key="x" * 40, cors_origins="*", **base)
+    ok = Settings(_env_file=None, jwt_secret_key="x" * 40, **base)
+    assert ok.environment == "production"
