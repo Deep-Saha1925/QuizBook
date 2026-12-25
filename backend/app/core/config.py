@@ -32,6 +32,19 @@ class Settings(BaseSettings):
     llm_model: str = "gemini-3.1-flash-lite"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @model_validator(mode="after")
+    def refuse_weak_production_config(self):
+        if self.environment == "production":
+            if len(self.jwt_secret_key) < 32:
+                raise ValueError("JWT_SECRET_KEY must be at least 32 characters in production")
+            if "*" in self.cors_origin_list:
+                raise ValueError("CORS_ORIGINS must not contain * in production")
+        return self
+
 
 @lru_cache
 def get_settings() -> Settings:
