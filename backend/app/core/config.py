@@ -30,6 +30,7 @@ class Settings(BaseSettings):
 
     gemini_api_key: str = ""
     llm_model: str = "gemini-3.1-flash-lite"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
 
 @lru_cache
