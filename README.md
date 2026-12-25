@@ -69,3 +69,19 @@ Generate a JWT secret with:
 
 `backend/experiments/` holds standalone demos: embeddings, OCR, chunking, LLM
 calls, retrieval evaluation.
+
+## Running everything in Docker
+
+1. Fill in the root `.env` (see `.env.example`): database password, `JWT_SECRET_KEY`
+   (at least 32 characters), `GEMINI_API_KEY`.
+2. `docker compose up -d --build`
+3. API: http://localhost:8000 (health check at `/health`; docs are disabled in production).
+4. Frontend: `cd frontend && npm install && npm run dev` (set `VITE_API_URL` for a real server).
+
+## Production checklist
+
+- [ ] `ENVIRONMENT=production`, a long random `JWT_SECRET_KEY`
+- [ ] `CORS_ORIGINS` set to the real frontend address only
+- [ ] HTTPS via a reverse proxy
+- [ ] Paid LLM key if using real student material
+- [ ] Regular database backups (`pg_dump`)
