@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 from app.models import Chunk, Document, Page
 from app.services.embedding_service.embedder import embed_texts
 
+from app.services.retrieval_service.reranker import rerank_chunks
+
 POOL = 20     # candidates taken from each search before merging
 RRF_K = 60    # standard constant for Reciprocal Rank Fusion
 
