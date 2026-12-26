@@ -11,6 +11,7 @@ from app.repositories import teacher_repository
 from app.schemas.teacher import TeacherCreate, TeacherRead
 from app.security.passwords import hash_password, verify_password
 from app.security.tokens import create_access_token
+from app.security.rate_limit import login_ip_limiter, login_pair_limiter
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
