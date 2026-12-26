@@ -2,7 +2,6 @@ from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from sentence_transformers import CrossEncoder
-from app.services.retrieval_service.reranker import rerank_chunks
 
 if TYPE_CHECKING:
     from app.services.retrieval_service.retriever import RetrievedChunk
