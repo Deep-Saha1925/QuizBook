@@ -17,7 +17,7 @@ from sqlalchemy import text  # noqa: E402
 from app.database.session import engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Base  # noqa: E402
-
+from app.security.rate_limit import login_ip_limiter, login_pair_limiter  # noqa: E402
 
 @pytest.fixture(scope="session", autouse=True)
 def _schema():
@@ -33,6 +33,8 @@ def _schema():
 def _clean_tables():
     """Empty every table after each test so tests don't affect each other."""
     yield
+    login_pair_limiter.clear()
+    login_ip_limiter.clear()
     names = ", ".join(t.name for t in Base.metadata.sorted_tables)
     with engine.begin() as conn:
         conn.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
