@@ -22,3 +22,16 @@ def test_wrong_password_and_missing_token_are_rejected(client, make_teacher):
     )
     assert bad.status_code == 401
     assert client.get("/auth/me").status_code == 401
+
+def test_login_is_blocked_after_five_failures(client, make_teacher):
+    make_teacher("teacher@example.com")
+    wrong = {"username": "teacher@example.com", "password": "wrong-password"}
+
+    for _ in range(5):
+        assert client.post("/auth/login", data=wrong).status_code == 401
+
+    # now even the CORRECT password is refused, until the window passes
+    right = {"username": "teacher@example.com", "password": "password123"}
+    blocked = client.post("/auth/login", data=right)
+    assert blocked.status_code == 429
+    assert "retry-after" in blocked.headers
