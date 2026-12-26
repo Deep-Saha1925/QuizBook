@@ -26,15 +26,26 @@ def register(data: TeacherCreate, db: Annotated[Session, Depends(get_db)]):
 
 @router.post("/login")
 def login(
+    request: Request,
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
     db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, str]:
-    # OAuth2 forms call the email field "username"
-    teacher = teacher_repository.get_by_email(db, form.username.lower())
-    if teacher is None or not verify_password(form.password, teacher.password_hash):
-        raise HTTPException(status_code=401, detail="Incorrect email or password")
-    return {"access_token": create_access_token(teacher.id), "token_type": "bearer"}
+    email = form.username.lower()
+    ip = request.client.host if request.client else "unknown"
+    pair_key = f"{ip}|{email}"
 
+    # blocked? (raises 429 before we even look at the password)
+    login_pair_limiter.check(pair_key)
+    login_ip_limiter.check(ip)
+
+    teacher = teacher_repository.get_by_email(db, email)
+    if teacher is None or not verify_password(form.password, teacher.password_hash):
+        login_pair_limiter.record_failure(pair_key)
+        login_ip_limiter.record_failure(ip)
+        raise HTTPException(status_code=401, detail="Incorrect email or password")
+
+    login_pair_limiter.reset(pair_key)
+    return {"access_token": create_access_token(teacher.id), "token_type": "bearer"}
 
 @router.get("/me", response_model=TeacherRead)
 def me(current: Annotated[Teacher, Depends(get_current_teacher)]):
