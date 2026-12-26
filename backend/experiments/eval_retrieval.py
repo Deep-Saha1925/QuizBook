@@ -11,6 +11,7 @@ TEACHER_ID = 1
 K = 5
 
 MODE = sys.argv[1] if len(sys.argv) > 1 else "hybrid"
+RERANK = len(sys.argv) > 2 and sys.argv[2] == "rerank"
 
 # EDIT THIS: queries about YOUR uploaded material.
 # "keywords": a chunk is relevant if it contains ANY of these words/phrases.
@@ -39,7 +40,7 @@ precisions, recalls, rrs = [], [], []
 
 for t in TESTS:
     total_relevant = sum(is_relevant(c.content, t["keywords"]) for c in all_chunks)
-    hits = search_chunks(db, TEACHER_ID, t["query"], top_k=K, min_similarity=0.0, mode=MODE)
+    hits = search_chunks(db, TEACHER_ID, t["query"], top_k=K, min_similarity=0.0, mode=MODE, rerank=RERANK)
     flags = [is_relevant(h.content, t["keywords"]) for h in hits]
 
     precision = sum(flags) / K
