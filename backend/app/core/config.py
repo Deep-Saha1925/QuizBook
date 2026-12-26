@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     llm_model: str = "gemini-3.1-flash-lite"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    rerank_enabled: bool = False
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
