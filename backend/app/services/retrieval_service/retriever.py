@@ -62,7 +62,6 @@ def search_chunks(
     min_similarity: float = 0.2,
     document_ids: list[int] | None = None,
     mode: str = "hybrid",  # "hybrid" or "vector"
-    mode: str = "hybrid",  # "hybrid" or "vector"
     rerank: bool = False,
 ) -> list[RetrievedChunk]:
     query_vec = embed_texts([query])[0]
@@ -94,11 +93,14 @@ def search_chunks(
     ).all()
 
     # 4) best fused score first; the similarity threshold still guards every result
-    results: list[RetrievedChunk] = []
-    for chunk, page_number, title, dist in sorted(rows, key=lambda r: scores[r[0].id], reverse=True):
+    ranked = sorted(rows, key=lambda r: scores[r[0].id], reverse=True)
+    candidates: list[RetrievedChunk] = []
+    for chunk, page_number, title, dist in ranked:
         similarity = 1.0 - float(dist)
         if similarity >= min_similarity:
-            results.append(RetrievedChunk(chunk.id, chunk.content, title, page_number, similarity))
-        if len(results) == top_k:
-            break
-    return results
+            candidates.append(RetrievedChunk(chunk.id, chunk.content, title, page_number, similarity))
+
+    # 5) optional second stage: the cross-encoder re-orders the candidates
+    if rerank:
+        candidates = rerank_chunks(query, candidates)
+    return candidates[:top_k]
