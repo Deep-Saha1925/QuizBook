@@ -5,6 +5,8 @@ import re
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
+
 from app.schemas.quiz import MODELS, QuizGenerateRequest
 from app.services.embedding_service.embedder import embed_texts
 from app.services.generation_service.llm import generate
@@ -134,7 +136,8 @@ def _to_output(q, qtype: str) -> dict:
 
 def generate_quiz(db: Session, teacher_id: int, req: QuizGenerateRequest) -> dict:
     chunks = search_chunks(
-        db, teacher_id, req.topic, top_k=8, min_similarity=0.2, document_ids=req.document_ids
+        db, teacher_id, req.topic, top_k=8, min_similarity=0.2,
+        document_ids=req.document_ids, rerank=get_settings().rerank_enabled,
     )
     if not chunks:
         return {"questions": [], "dropped": 0, "message": "Not enough material about this topic."}
