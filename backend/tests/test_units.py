@@ -77,3 +77,13 @@ def test_production_refuses_weak_secret_and_wildcard_cors():
         Settings(_env_file=None, jwt_secret_key="x" * 40, cors_origins="*", **base)
     ok = Settings(_env_file=None, jwt_secret_key="x" * 40, **base)
     assert ok.environment == "production"
+
+def test_reranker_puts_the_relevant_chunk_first():
+    from app.services.retrieval_service.reranker import rerank_chunks
+    from app.services.retrieval_service.retriever import RetrievedChunk
+
+    chunks = [
+        RetrievedChunk(1, "The French Revolution began in 1789.", "doc", 1, 0.3),
+        RetrievedChunk(2, "A router connects different networks and forwards data packets.", "doc", 2, 0.3),
+    ]
+    assert rerank_chunks("What does a router do?", chunks)[0].chunk_id == 2
