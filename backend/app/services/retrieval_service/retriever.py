@@ -62,6 +62,8 @@ def search_chunks(
     min_similarity: float = 0.2,
     document_ids: list[int] | None = None,
     mode: str = "hybrid",  # "hybrid" or "vector"
+    mode: str = "hybrid",  # "hybrid" or "vector"
+    rerank: bool = False,
 ) -> list[RetrievedChunk]:
     query_vec = embed_texts([query])[0]
 
